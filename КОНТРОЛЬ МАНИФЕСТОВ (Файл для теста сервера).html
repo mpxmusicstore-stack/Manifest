@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Система управления манифестами</title>
+  <style>
+    #historyModal .modal-content {
+      width: 90%;
+      max-width: 1400px;
+      height: 80vh;
+      overflow: auto;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #f0f2f5;
+      color: #333;
+    }
+    .auth-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .auth-form {
+      background: white;
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      width: 350px;
+      text-align: center;
+    }
+    .auth-form h2 { margin-bottom: 20px; color: #444; }
+    .form-group { margin-bottom: 15px; text-align: left; }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+      color: #555;
+    }
+    select, input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    button.btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn-login { background-color: #4CAF50; color: white; width: 100%; }
+    .app-container { display: none; padding: 20px; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .btn {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 5px;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-print { background-color: #2196F3; }
+    .btn-take { background-color: #ff9800; }
+    .btn-finish { background-color: #4CAF50; }
+    .btn-history { background-color: #673AB7; }
+    .btn-exit { background-color: #9e9e9e; }
+    .btn-admin { background-color: #ff9800; }
+    .btn-ready { background-color: #4CAF50; }
+    .btn-not-ready { background-color: #f44336; }
+    .btn-create { background-color: #4CAF50; }
+    .btn-delete-account { background-color: #f44336; }
+    .btn-change-password { background-color: #2196F3; }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-color: rgba(0,0,0,0.5);
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .modal-content {
+      background-color: white;
+      padding: 25px;
+      border-radius: 8px;
+      width: 500px;
+      max-width: 90%;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+    }
+    .close-btn {
+      background-color: #aaa;
+      padding: 6px 12px;
+      border-radius: 4px;
+      color: white;
+      cursor: pointer;
+      float: right;
+    }
+    .form-group-modal { margin-bottom: 18px; }
+    .table-container { margin-top: 25px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      padding: 12px 15px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+    th {
+      background-color: #eef2f7;
+      color: #333;
+      font-weight: 600;
+    }
+    tr.new-row { background-color: #e8f5e9; }
+    tr.selected { background-color: #fff9c4; }
+    tr.completed { background-color: #eeeeee; color: #777; }
+    .action-cell {
+      display: flex;
+      gap: 5px;
+    }
+    .action-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 24px;
+      cursor: pointer;
+    }
+    .btn-v { background-color: #ff9800; }
+    .btn-g { background-color: #4caf50; }
+    .btn-u { background-color: #f44336; }
+    #historyTable th { background-color: #d1c4e9; }
+    .settings-modal .modal-content { width: 400px; }
+    .btn-disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    /* Стиль для цветных статус-меток */
+    .status-cell { text-align: center; font-weight: bold; }
+    .status-new {
+      background: #2196F3;
+      color: #fff;
+      border-radius: 9px;
+      padding: 2px 12px;
+      display: inline-block;
+    }
+    .status-inprogress {
+      background: #ff9800;
+      color: #fff;
+      border-radius: 9px;
+      padding: 2px 12px;
+      display: inline-block;
+    }
+    .status-done {
+      background: #4CAF50;
+      color: #fff;
+      border-radius: 9px;
+      padding: 2px 12px;
+      display: inline-block;
+    }
+    #loginModal {
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #loginModal .modal-content {
+      margin: auto;
+      position: relative;
+      top: 0;
+      transform: none;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<!-- === Вся ваша HTML разметка модальных окон и таблиц идёт без изменений === -->
+
+<!-- ... здесь ваши модальные окна: loginModal, printModal, assignModal, finishConfirmModal,
+     deleteModal, historyModal, statsModal, exitModal, adminSettingsModal, manifestTable ... -->
+
+<!-- Модальное окно авторизации... -->
+<!-- ... (скопируйте старую разметку из своего первого сообщения) ... -->
+
+<!-- Вот для примера только начало, а остальные модалки и таблицы — как в вашем коде! -->
+
+<div id="loginModal" class="modal" style="display: flex;">
+  <div class="modal-content">
+    <h2>Вход в систему</h2>
+    <div class="form-group">
+      <label for="login">Логин:</label>
+      <select id="login">
+        <option value="">Выберите логин</option>
+        <option value="ЦУП">ЦУП</option>
+        <option value="Комплектовщик">Комплектовщик</option>
+        <option value="Администратор">Администратор</option>
+        <option value="Гость">Гость</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="password">Пароль:</label>
+      <input type="password" id="password" placeholder="Введите пароль">
+    </div>
+    <button class="btn btn-login" id="btnLogin">Войти</button>
+  </div>
+</div>
+
+<div class="app-container" id="appScreen" style="display: none">
+    <div class="header">
+    <div>
+      <button class="btn btn-print" id="btnPrint">Печать манифеста</button>
+      <button class="btn btn-take" id="btnTake">Взять манифест в работу</button>
+      <button class="btn btn-finish" id="btnFinish">Закончить манифест</button>
+    </div>
+    <div>
+      <button class="btn btn-history" id="btnHistory">История</button>
+      <button class="btn btn-history" id="btnStats">Статистика</button>
+      <button class="btn btn-exit" id="btnExit">Выход</button>
+      <button class="btn btn-admin" id="btnAdmin">Администратор</button>
+    </div>
+  </div>
+  <!-- Модальные окна -->
+  <div id="printModal" class="modal">
+    <div class="modal-content">
+      <h3>Печать манифеста</h3>
+      <span class="close-btn" onclick="closeModal('printModal')">&times;</span>
+      <div class="form-group-modal">
+        <label>Станция:</label>
+        <select id="station">
+          <option value="">Выберите станцию</option>
+          <option value="Стеклопластик Каркас">Стеклопластик Каркас</option>
+          <option value="Стеклопластик Двери">Стеклопластик Двери</option>
+          <option value="Стеклопластик Капот">Стеклопластик Капот</option>
+          <option value="Сборка кабин 1">Сборка кабин 1</option>
+          <option value="Окраска металла">Окраска металла</option>
+          <option value="Сборка кабин 2">Сборка кабин 2</option>
+          <option value="Сборка кабин 3">Сборка кабин 3</option>
+          <option value="Сборка кабин 4">Сборка кабин 4</option>
+          <option value="Сборка кабин 5">Сборка кабин 5</option>
+          <option value="Сборка кабин 6">Сборка кабин 6</option>
+          <option value="Сборка кабин 7">Сборка кабин 7</option>
+          <option value="Сборка кабин 8">Сборка кабин 8</option>
+          <option value="Панель задняя">Панель задняя</option>
+          <option value="Бампер">Бампер</option>
+          <option value="Двери">Двери</option>
+          <option value="Педальный узел">Педальный узел</option>
+          <option value="Рулевая колонка">Рулевая колонка</option>
+          <option value="Приборная панель">Приборная панель</option>
+          <option value="Сиденья">Сиденья</option>
+          <option value="Надоконная полка">Надоконная полка</option>
+          <option value="Инструментальный ящик">Инструментальный ящик</option>
+          <option value="Боковые накладки">Боковые накладки</option>
+          <option value="Капот, Жабо">Капот, Жабо</option>
+          <option value="Воздухозаборник">Воздухозаборник</option>
+          <option value="Шасси 1">Шасси 1</option>
+          <option value="Шасси 2">Шасси 2</option>
+          <option value="Шасси 3">Шасси 3</option>
+          <option value="Шасси 4">Шасси 4</option>
+          <option value="Шасси 5">Шасси 5</option>
+          <option value="Шасси 6">Шасси 6</option>
+          <option value="Шасси 7">Шасси 7</option>
+          <option value="Шасси 8">Шасси 8</option>
+          <option value="Шасси 9">Шасси 9</option>
+          <option value="Шасси 10">Шасси 10</option>
+          <option value="Шасси 11">Шасси 11</option>
+          <option value="Шасси 12">Шасси 12</option>
+          <option value="Шасси 13">Шасси 13</option>
+          <option value="Шасси 14">Шасси 14</option>
+          <option value="Шасси 15">Шасси 15</option>
+          <option value="Шасси 16">Шасси 16</option>
+          <option value="Ремзона">Ремзона</option>
+          <option value="Оси 1">Оси 1</option>
+          <option value="Оси 2">Оси 2</option>
+          <option value="Оси 3">Оси 3</option>
+          <option value="Оси 5">Оси 5</option>
+          <option value="Оси 7">Оси 7</option>
+          <option value="Оси 8">Оси 8</option>
+          <option value="Оси 9">Оси 9</option>
+        </select>
+      </div>
+      <div class="form-group-modal">
+        <label>УНИ (001–999):</label>
+        <select id="uni">
+          <option value="">Выберите УНИ</option>
+        </select>
+      </div>
+      <button class="btn btn-print" id="btnConfirmPrint" type="button">Печать</button>
+    </div>
+  </div>
+
+  <div id="assignModal" class="modal">
+    <div class="modal-content">
+      <h3>Назначение комплектовщика</h3>
+      <span class="close-btn" onclick="closeModal('assignModal')">&times;</span>
+      <div class="form-group-modal">
+        <label>Выберите комплектовщика:</label>
+        <select id="complectator">
+          <option value="">Выберите ФИО</option>
+        </select>
+      </div>
+      <button class="btn btn-take" id="btnAssignComplectator" type="button">Взять в работу</button>
+    </div>
+  </div>
+
+  <div id="finishConfirmModal" class="modal">
+    <div class="modal-content">
+      <h3>Финальное подтверждение готовности манифеста</h3>
+      <span class="close-btn" onclick="closeModal('finishConfirmModal')">&times;</span>
+      <p>Вы уверены, что манифест готов?</p>
+      <div style="margin-top: 20px; display: flex; gap: 10px;">
+        <button class="btn btn-ready" id="btnReady" type="button">Готов</button>
+        <button class="btn btn-not-ready" id="btnNotReady" type="button">Не готов</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteModal" class="modal">
+    <div class="modal-content">
+      <h3>Удаление строки</h3>
+      <span class="close-btn" onclick="closeModal('deleteModal')">&times;</span>
+      <div class="form-group-modal">
+        <label>Введите пароль администратора для удаления:</label>
+        <input type="password" id="adminPassword" placeholder="Пароль администратора">
+      </div>
+      <button class="btn btn-delete" id="btnConfirmDelete" type="button">Удалить</button>
+    </div>
+  </div>
+
+  <div id="historyModal" class="modal">
+    <div class="modal-content">
+      <h3>История манифестов</h3>
+      <span class="close-btn" onclick="closeModal('historyModal')">&times;</span>
+      <table id="historyTable">
+        <thead>
+          <tr>
+            <th>Статус</th>
+            <th>Станция</th>
+            <th>УНИ</th>
+            <th>ФИО Комплектовщика</th>
+            <th>Время печати</th>
+            <th>Время взятия в работу</th>
+            <th>Время закрытия</th>
+            <th>Действия (нет)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div style="margin-top: 20px; text-align: right;">
+        <button class="btn btn-print" id="btnExportCSV" type="button">Экспорт в Excel</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="statsModal" class="modal">
+  <div class="modal-content" style="width:90%; max-width:1200px;">
+    <span class="close-btn" onclick="closeModal('statsModal')">×</span>
+
+    <h3>Статистика за неделю</h3>
+
+    <canvas id="statsChart" height="120"></canvas>
+
+    <button
+      class="btn btn-print"
+      id="btnExportStatsExcel"
+      style="margin-top:15px"
+    >
+      Экспорт статистики в Excel
+    </button>
+  </div>
+</div>
+
+  <div id="exitModal" class="modal">
+    <div class="modal-content">
+      <h3>Выход из системы</h3>
+      <span class="close-btn" onclick="closeModal('exitModal')">&times;</span>
+      <p>Вы уверены, что хотите выйти?</p>
+      <div style="margin-top: 20px; display: flex; gap: 10px;">
+        <button class="btn btn-ready" id="btnExitYes" type="button">Да</button>
+        <button class="btn btn-not-ready" id="btnExitNo" type="button">Нет</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="adminSettingsModal" class="modal settings-modal">
+    <div class="modal-content">
+      <h3>Настройки администратора</h3>
+      <span class="close-btn" onclick="closeModal('adminSettingsModal')">&times;</span>
+
+      <div class="form-group-modal">
+        <h4>Создать аккаунт</h4>
+        <label>ФИО Комплектовщика:</label>
+        <input type="text" id="newComplectatorName" placeholder="Введите ФИО">
+        <button class="btn btn-create" id="btnCreateAccount" type="button">Создать</button>
+      </div>
+
+      <div class="form-group-modal">
+        <h4>Удалить аккаунт</h4>
+        <label>Выберите ФИО для удаления:</label>
+        <select id="deleteComplectator">
+          <option value="">Выберите ФИО</option>
+        </select>
+        <button class="btn btn-delete-account" id="btnDeleteAccount" type="button">Удалить</button>
+      </div>
+
+      <hr>
+      <div class="form-group-modal">
+        <h4>Изменить пароль</h4>
+        <label>Выберите аккаунт:</label>
+        <select id="changePassLogin">
+          <option value="">Выберите логин/ФИО</option>
+          <option value="ЦУП">ЦУП</option>
+          <option value="Комплектовщик">Комплектовщик</option>
+          <option value="Администратор">Администратор</option>
+          <option value="Гость">Гость</option>
+        </select>
+        <select id="changePassComplectator" style="margin-top:6px;">
+          <option value="">или комплектовщик...</option>
+        </select>
+        <label style="margin-top:10px;">Новый пароль:</label>
+        <input type="password" id="changePassNew" placeholder="Новый пароль">
+        <label style="margin-top:10px;">Пароль администратора для подтверждения:</label>
+        <input type="password" id="changePassAdmin" placeholder="Пароль администратора">
+        <button class="btn btn-change-password" id="btnChangePassword" type="button" style="margin-top:10px;">Изменить</button>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="table-container">
+    <input type="text" id="searchInput" placeholder="Поиск по таблице..." style="margin: 10px 0; padding: 8px; width: 100%; border: 1px solid #ddd; border-radius: 4px;">
+    <table id="manifestTable">
+      <thead>
+        <tr>
+          <th>Статус</th>
+          <th>Станция</th>
+          <th>УНИ</th>
+          <th>ФИО Комплектовщика</th>
+          <th>Время печати</th>
+          <th>Время взятия в работу</th>
+          <th>Время закрытия</th>
+          <th>Действия</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ==== КОНФИГУРАЦИЯ СЕРВЕРА ====
+const API_URL = 'https://ваш-сервер.com'; // Замените на реальный URL сервера
+
+// ==== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ====
+let manifests = [];
+let complectatorsList = [];
+let credentials = {};
+let currentUser = '';
+let selectedRowIdx = null;
+let authToken = null; // JWT-токен после входа
+
+// ==== ФУНКЦИИ РАБОТЫ С СЕРВЕРОМ ====
+async function apiGet(endpoint) {
+  const response = await fetch(`${API_URL}/${endpoint}`, {
+    headers: {
+      'Authorization': authToken ? `Bearer ${authToken}` : ''
+    }
+  });
+  if (!response.ok) throw new Error('Ошибка сервера');
+  return await response.json();
+}
+
+async function apiPost(endpoint, data) {
+  const response = await fetch(`${API_URL}/${endpoint}`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': authToken ? `Bearer ${authToken}` : ''
+    }
+  });
+  if (!response.ok) throw new Error('Ошибка сервера');
+  return await response.json();
+}
+
+async function apiPut(endpoint, data) {
+  const response = await fetch(`${API_URL}/${endpoint}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': authToken ? `Bearer ${authToken}` : ''
+    }
+  });
+  if (!response.ok) throw new Error('Ошибка сервера');
+  return await response.json();
+}
+
+async function apiDelete(endpoint) {
+  const response = await fetch(`${API_URL}/${endpoint}`, {
+    method: 'DELETE',
+    headers: {
+      'Authorization': authToken ? `Bearer ${authToken}` : ''
+    }
+  });
+  if (!response.ok) throw new Error('Ошибка сервера');
+}
+
+// ==== ЗАГРУЗКА ДАННЫХ ПРИ ЗАПУСКЕ ====
+async function loadState() {
+  try {
+    manifests = await apiGet('manifests');
+    complectatorsList = await apiGet('users'); // Предполагаем, что сервер возвращает список пользователей
+    credentials = await apiGet('credentials'); // Или получаем при логине
+  } catch (error) {
+    console.error('Ошибка загрузки данных:', error);
+    alert('Не удалось подключиться к серверу');
+  }
+}
+
+// ==== АВТОРИЗАЦИЯ ====
+document.getElementById('btnLogin').onclick = async function() {
+  const login = document.getElementById('login').value;
+  const password = document.getElementById('password').value;
+
+  try {
+    const response = await apiPost('login', { login, password });
+    authToken = response.token; // Сервер возвращает JWT
+    currentUser = login;
+    renderAll();
+    document.getElementById('loginModal').style.display = 'none';
+    document.getElementById('appScreen').style.display = 'block';
+  } catch (error) {
+    alert('Неверный логин или пароль!');
+  }
+};
+
+function logout() {
+  authToken = null;
+  currentUser = '';
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('loginModal').style.display = 'flex';
+}
+
+function getManifestId(m) {
+    // Генерируем уникальный id строки на основании станции, уни и времени печати (на случай дублей)
+    return m.station + '_' + m.uni + '_' + m.printTime;
+}
+
+// ==== РЕНДЕР ТАБЛИЦЫ ====
+function renderManifestTable() {
+  const tbody = document.querySelector('#manifestTable tbody');
+  tbody.innerHTML = '';
+  manifests.forEach((m, origIdx) => {
+    const tr = document.createElement('tr');
+    tr.dataset.status = m.status;
+    tr.dataset.manifestId = getManifestId(m);
+    if(m.status === 'new') tr.classList.add('new-row');
+    if(m.status === 'completed') tr.classList.add('completed');
+    if(origIdx === selectedRowIdx) tr.classList.add('selected');
+    // Статус
+    const statusCell = document.createElement('td');
+    statusCell.className = 'status-cell';
+    switch (m.status) {
+      case 'new': statusCell.innerHTML = '<span class="status-new">Новый</span>'; break;
+      case 'in-progress': statusCell.innerHTML = '<span class="status-inprogress">В работе</span>'; break;
+      case 'completed': statusCell.innerHTML = '<span class="status-done">Готово</span>'; break;
+      default: statusCell.innerHTML = '';
+    }
+    tr.appendChild(statusCell);
+    // Поля
+    tr.insertCell(1).textContent = m.station;
+    tr.insertCell(2).textContent = m.uni;
+    tr.insertCell(3).textContent = m.complectator;
+    tr.insertCell(4).textContent = m.printTime;
+    tr.insertCell(5).textContent = m.takeTime;
+    tr.insertCell(6).textContent = m.finishTime;
+    // Действия
+    const act = tr.insertCell(7);
+    act.className = "action-cell";
+    // Кнопки по статусу!
+    if (currentUser === "Администратор" || (!['ЦУП','Гость'].includes(currentUser))) {
+      if (m.status === "new") {
+        // Взять в работу ТОЛЬКО новые
+        let btnV = document.createElement('span');
+        btnV.className = 'action-btn btn-v';
+        btnV.innerHTML = '&#128188;';
+        btnV.title = 'Взять в работу';
+        btnV.onclick = ()=>openAssignModal(origIdx);
+        act.appendChild(btnV);
+      }
+      if (m.status === "in-progress") {
+        // Завершить ТОЛЬКО "в работе"
+        let btnG = document.createElement('span');
+        btnG.className = 'action-btn btn-g';
+        btnG.innerHTML = '&#x1F4E6;';
+        btnG.title = 'Завершить манифест';
+        btnG.onclick = ()=>openFinishConfirmModal(origIdx);
+        act.appendChild(btnG);
+      }
+      // Удалить — админу всегда, пользователям до "готово"
+      if (currentUser === "Администратор" || m.status !== "completed") {
+        let btnU = document.createElement('span');
+        btnU.className = 'action-btn btn-u';
+        btnU.innerHTML = '&#x274C;';
+        btnU.title = 'Удалить строку';
+        btnU.onclick = ()=>openDeleteModal(origIdx);
+        act.appendChild(btnU);
+      }
+    }
+    // Выбор строки мышкой (highlight)
+    tr.ondblclick = () => {
+  if (!['ЦУП','Гость'].includes(currentUser)) {
+    if (m.status === "new") openAssignModal(origIdx);
+    else if (m.status === "in-progress") openFinishConfirmModal(origIdx);
+  }
+};
+    tbody.appendChild(tr);
+  });
+}
+
+function renderAll() {
+  renderManifestTable();
+  updateComplectatorSelect();
+  updateUIForUser();
+}
+
+// ==== ОБНОВЛЕНИЕ UI ПО РОЛЯМ ====
+function updateUIForUser() {
+  // Кнопки по ролям видимы или нет
+  const btnPrint = document.getElementById('btnPrint');
+  const btnTake = document.getElementById('btnTake');
+  const btnFinish = document.getElementById('btnFinish');
+  const btnHistory = document.getElementById('btnHistory');
+  const btnStats = document.getElementById('btnStats');
+  const btnAdmin = document.getElementById('btnAdmin');
+  const btnExit = document.getElementById('btnExit');
+  btnPrint.style.display = "none";
+  btnTake.style.display = "none";
+  btnFinish.style.display = "none";
+  btnHistory.style.display = "none";
+  btnStats.style.display = "inline-block";
+  btnAdmin.style.display = "none";
+  btnExit.style.display = "inline-block";
+  if (currentUser === 'ЦУП') {
+    btnPrint.style.display = btnHistory.style.display = btnStats.style.display = "inline-block";
+  }
+  if (currentUser === 'Комплектовщик') {
+    btnTake.style.display = btnFinish.style.display = btnHistory.style.display = btnStats.style.display = "inline-block";
+  }
+  if (currentUser === 'Администратор') {
+    [btnPrint, btnTake, btnFinish, btnHistory, btnStats, btnAdmin].forEach(b=>b.style.display="inline-block");
+  }
+  if (currentUser === 'Гость') {
+    btnHistory.style.display = btnStats.style.display = "inline-block";
+  }
+  // disabled по ролям
+  ['btnTake','btnFinish','btnAdmin'].forEach(id=>{
+    document.getElementById(id).disabled = ['ЦУП','Гость'].includes(currentUser);
+    document.getElementById(id).classList.toggle('btn-disabled',['ЦУП','Гость'].includes(currentUser));
+  });
+}
+
+// ==== МОДАЛЬНЫЕ ОКНА И ДЕЙСТВИЯ ====
+function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+document.querySelectorAll('.close-btn').forEach(btn=>{
+  btn.onclick = function() { closeModal(btn.closest('.modal').id); }
+});
+document.addEventListener('click', (e)=>{
+  if (e.target.classList.contains('modal')) closeModal(e.target.id);
+});
+
+// ==== ПЕЧАТЬ МАНИФЕСТА ====
+document.getElementById('btnConfirmPrint').onclick = async function() {
+  const st = document.getElementById('station').value;
+  const uni = document.getElementById('uni').value;
+  if (!st || !uni) { alert('Заполните все поля'); return; }
+
+  const newManifest = {
+    station: st,
+    uni: uni,
+    complectator: '',
+    printTime: new Date().toLocaleString('ru-RU'),
+    takeTime: '',
+    finishTime: '',
+    status: 'new'
+  };
+
+  try {
+    await apiPost('manifests', newManifest);
+    manifests.push(newManifest);
+    renderAll();
+    closeModal('printModal');
+  } catch (error) {
+    alert('Ошибка сохранения манифеста');
+  }
+};
+
+// ==== ВЗЯТЬ В РАБОТУ ====
+document.getElementById('btnAssignComplectator').onclick = async function() {
+  const name = document.getElementById('complectator').value;
+  if (!name) return alert('Выберите комплектовщика!');
+
+  const m = manifests[selectedRowIdx];
+  m.complectator = name;
+  m.takeTime = new Date().toLocaleString('ru-RU');
+  m.status = 'in-progress';
+
+  try {
+    await apiPut(`manifests/${m.id}`, m); // Предполагаем, что у манифеста есть id
+    renderAll();
+    closeModal('assignModal');
+  } catch (error) {
+    alert('Ошибка обновления манифеста');
+  }
+};
+
+// ==== ЗАВЕРШИТЬ МАНИФЕСТ ====
+document.getElementById('btnReady').onclick = async function() {
+  const m = manifests[selectedRowIdx];
+  m.finishTime = new Date().toLocaleString('ru-RU');
+  m.status = 'completed';
+
+  try {
+    await apiPut(`manifests/${m.id}`, m);
+    renderAll();
+    closeModal('finishConfirmModal');
+    selectedRowIdx = null;
+  } catch (error) {
+    alert('Ошибка завершения манифеста');
+  }
+};
+
+// ==== УДАЛИТЬ МАНИФЕСТ ====
+document.getElementById('btnConfirmDelete').onclick = async function() {
+  const pass = document.getElementById('adminPassword').value;
+  if (currentUser !== "Администратор" || pass !== credentials['Администратор']) {
+    alert("Неверный пароль администратора!");
+    return;
+  }
+
+  try {
+    await apiDelete(`manifests/${manifests[selectedRowIdx].id}`);
+    manifests.splice(selectedRowIdx, 1);
+    renderAll();
+    closeModal('deleteModal');
+    selectedRowIdx = null;
+  } catch (error) {
+    alert('Ошибка удаления манифеста');
+  }
+};
+
+// ==== ИСТОРИЯ ====
+document.getElementById('btnHistory').onclick = async function() {
+  try {
+    const history = await apiGet('history');
+    const tbody = document.querySelector('#historyTable tbody');
+    tbody.innerHTML = '';
+
+    history.forEach(m => {
+      const tr = tbody.insertRow();
+      
+      // Статус
+      const statusCell = tr.insertCell(0);
+      statusCell.className = 'status-cell';
+      switch (m.status) {
+        case 'new':
+          statusCell.innerHTML = '<span class="status-new">Новый</span>';
+          break;
+        case 'in-progress':
+          statusCell.innerHTML = '<span class="status-inprogress">В работе</span>';
+          break;
+        case 'completed':
+          statusCell.innerHTML = '<span class="status-done">Готово</span>';
+          break;
+        default:
+          statusCell.innerHTML = '';
+      }
+      
+      // Остальные ячейки
+      tr.insertCell(1).textContent = m.station;
+      tr.insertCell(2).textContent = m.uni;
+      tr.insertCell(3).textContent = m.complectator;
+      tr.insertCell(4).textContent = m.printTime;
+      tr.insertCell(5).textContent = m.takeTime;
+      tr.insertCell(6).textContent = m.finishTime;
+      tr.insertCell(7).textContent = ''; // Действия (пусто для истории)
+    });
+    
+    openModal('historyModal');
+  } catch (error) {
+    alert('Ошибка загрузки истории');
+    console.error(error);
+  }
+};
+
+// ==== ЭКСПОРТ В EXCEL ====
+document.getElementById('btnExportCSV').onclick = async function() {
+  try {
+    const data = [
+      ['Статус', 'Станция', 'УНИ', 'ФИО Комплектовщика', 'Время печати', 'Время взятия в работу', 'Время закрытия', 'Действия']
+    ];
+    
+    const manifestsForExport = await apiGet('manifests');
+    
+    manifestsForExport.forEach(m => {
+      data.push([
+        m.status === 'new' ? 'Новый' :
+        m.status === 'in-progress' ? 'В работе' :
+        m.status === 'completed' ? 'Готово' : '',
+        m.station,
+        m.uni,
+        m.complectator,
+        m.printTime,
+        m.takeTime,
+        m.finishTime,
+        ''
+      ]);
+    });
+    
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'История');
+    XLSX.writeFile(wb, 'История_манифестов.xlsx');
+  } catch (error) {
+    alert('Ошибка экспорта данных');
+    console.error(error);
+  }
+};
+
+// ==== ПОИСК ПО ТАБЛИЦЕ ====
+document.getElementById('searchInput').addEventListener('input', function() {
+  const filter = this.value.toLowerCase();
+  const rows = document.querySelectorAll('#manifestTable tbody tr');
+  
+  rows.forEach(row => {
+    const cells = row.querySelectorAll('td');
+    let match = false;
+    
+    cells.forEach(cell => {
+      if (cell.textContent.toLowerCase().includes(filter)) {
+        match = true;
+      }
+    });
+    
+    row.style.display = match ? '' : 'none';
+  });
+});
+
+// ==== АДМИНИСТРАТИВНЫЕ ФУНКЦИИ ====
+
+// Создание аккаунта
+document.getElementById('btnCreateAccount').onclick = async function() {
+  const name = document.getElementById('newComplectatorName').value.trim();
+  if (!name) return alert('Введите ФИО!');
+  
+  try {
+    await apiPost('users', { name });
+    complectatorsList.push(name);
+    credentials[name] = String(Math.floor(Math.random() * 9000) + 1000);
+    saveCredentials();
+    updateComplectatorSelect();
+    renderAll();
+    alert(`Аккаунт создан! Стартовый пароль: ${credentials[name]}`);
+    document.getElementById('newComplectatorName').value = '';
+  } catch (error) {
+    alert('Ошибка создания аккаунта');
+    console.error(error);
+  }
+};
+
+// Удаление аккаунта
+document.getElementById('btnDeleteAccount').onclick = async function() {
+  const name = document.getElementById('deleteComplectator').value;
+  if (!name) return alert('Выберите комплектовщика!');
+  
+  try {
+    await apiDelete(`users/${name}`);
+    complectatorsList = complectatorsList.filter(n => n !== name);
+    delete credentials[name];
+    saveCredentials();
+    updateComplectatorSelect();
+    renderAll();
+    alert('Аккаунт удалён!');
+  } catch (error) {
+    alert('Ошибка удаления аккаунта');
+    console.error(error);
+  }
+};
+
+// Смена пароля
+document.getElementById('btnChangePassword').onclick = async function() {
+  const login1 = document.getElementById('changePassLogin').value;
+  const login2 = document.getElementById('changePassComplectator').value;
+  const target = login2 || login1;
+  const pass = document.getElementById('changePassNew').value;
+  const admPass = document.getElementById('changePassAdmin').value;
+  
+  if (!target) return alert('Выберите пользователя!');
+  if (admPass !== credentials['Администратор']) return alert('Неверный пароль администратора!');
+  if (pass.length < 2) return alert('Слишком короткий пароль');
+  
+  try {
+    await apiPut(`users/${target}/password`, { password: pass });
+    credentials[target] = pass;
+    saveCredentials();
+    alert('Пароль изменён для: ' + target);
+    document.getElementById('changePassNew').value = '';
+    document.getElementById('changePassAdmin').value = '';
+  } catch (error) {
+    alert('Ошибка смены пароля');
+    console.error(error);
+  }
+};
+
+// ==== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ====
+function saveCredentials() {
+  // В реальной версии отправляем на сервер
+  // Здесь оставляем для совместимости, но можно убрать
+}
+
+function updateComplectatorSelect() {
+  // Везде где список комплектовщиков нужен для выбора
+  let cs = document.getElementById('complectator');
+  cs.innerHTML = '<option value="">Выберите ФИО</option>';
+  complectatorsList.forEach(name=>{
+    let o=document.createElement('option');
+    o.value=name;o.textContent=name;cs.appendChild(o);
+  });
+  let dc = document.getElementById('deleteComplectator');
+  dc.innerHTML = '<option value="">Выберите ФИО</option>';
+  complectatorsList.forEach(name=>{
+    let o=document.createElement('option');
+    o.value=name;o.textContent=name;dc.appendChild(o);
+  });
+  let change = document.getElementById('changePassComplectator');
+  if(change) {
+    change.innerHTML = '<option value="">или комплектовщик...</option>';
+    complectatorsList.forEach(name=>{
+      let o=document.createElement('option');
+      o.value=name;o.textContent=name;change.appendChild(o);
+    });
+  }
+}
+
+function openModal(id) {
+  document.getElementById(id).style.display = 'flex';
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+// Инициализация при загрузке
+window.onload = function() {
+  loadState();
+};
+</script>
+</body>
+</html>
